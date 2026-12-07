@@ -1,42 +1,48 @@
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { Search } from "lucide-react";
-import { categories, products, type Product } from "@/data/products";
-import { buildTopCategories } from "@/lib/catalog-categories";
+import type { Product } from "@/data/products";
+import type { TopCategory } from "@/lib/catalog-categories";
 import { Reveal } from "./Reveal";
 import { ProductCard } from "./ProductCard";
 import { BackButton } from "./BackButton";
-import { productMatches } from "@/lib/product-search";
+import { SEARCH_LIMIT } from "@/lib/product-search";
 
-export function CatalogHome({ externalProducts }: { externalProducts: Product[] }) {
+// Espera tras la última tecla antes de buscar, para no consultar al servidor por cada letra.
+const SEARCH_DEBOUNCE_MS = 300;
+
+export function CatalogHome({
+  topCategories,
+  results: searchResults,
+  totalResults,
+}: {
+  topCategories: TopCategory[];
+  results: Product[];
+  totalResults: number;
+}) {
   const navigate = useNavigate({ from: "/catalogo/" });
   const urlSearch = useSearch({ from: "/catalogo/" });
   const [query, setQuery] = useState(urlSearch.q ?? "");
+  const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const allProducts = useMemo(() => [...products, ...externalProducts], [externalProducts]);
+  useEffect(() => () => clearTimeout(debounce.current), []);
 
-  const topCategories = useMemo(
-    () =>
-      buildTopCategories(
-        allProducts,
-        categories.filter((c) => c !== "Todos"),
-      ),
-    [allProducts],
-  );
-
+  // Los resultados vienen del servidor según ?q= de la URL (ver loader de /catalogo).
   function updateQuery(value: string) {
     setQuery(value);
-    navigate({
-      search: (prev) => ({ ...prev, q: value.trim() === "" ? undefined : value }),
-      replace: true,
-    });
+    clearTimeout(debounce.current);
+    debounce.current = setTimeout(() => {
+      navigate({
+        search: (prev) => ({ ...prev, q: value.trim() === "" ? undefined : value }),
+        replace: true,
+      });
+    }, SEARCH_DEBOUNCE_MS);
   }
 
   const trimmedQuery = query.trim().toLowerCase();
-  const searchResults = useMemo(() => {
-    if (!trimmedQuery) return [];
-    return allProducts.filter((p) => productMatches(p, trimmedQuery));
-  }, [allProducts, trimmedQuery]);
+  const urlQuery = urlSearch.q?.trim() ?? "";
+  // Mientras llega la respuesta de la búsqueda nueva, no se muestra "sin resultados".
+  const searching = trimmedQuery !== urlQuery.toLowerCase();
 
   return (
     <section id="catalogo" className="bg-background py-24">
@@ -74,7 +80,13 @@ export function CatalogHome({ externalProducts }: { externalProducts: Product[] 
                 <ProductCard key={p.id} product={p} delay={(i % 4) * 90} />
               ))}
             </div>
-            {searchResults.length === 0 && (
+            {!searching && totalResults > searchResults.length && (
+              <p className="mt-10 text-center text-sm text-muted-foreground">
+                Mostrando los primeros {SEARCH_LIMIT} de {totalResults} resultados. Prueba con una
+                búsqueda más específica.
+              </p>
+            )}
+            {!searching && searchResults.length === 0 && (
               <p className="mt-16 text-center text-muted-foreground">
                 No encontramos productos con ese criterio.
               </p>

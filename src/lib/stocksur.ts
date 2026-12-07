@@ -1,6 +1,6 @@
 // Integración con la API v2 de Stocksur (Chile). Requiere STOCKSUR_API_TOKEN (ver .env.example).
 // Igual que Imblasco, todo el fetch ocurre en el servidor: el token nunca llega al cliente.
-import { createServerFn } from "@tanstack/react-start";
+import { createProviderCache } from "@/lib/provider-cache";
 import type { Product } from "@/data/products";
 
 const API_BASE = "https://api.chile.stocksur.com/v2/products";
@@ -53,9 +53,6 @@ type StocksurResponse = {
   meta: { pagination: { total_pages: number } };
 };
 
-let cache: { data: Product[]; fetchedAt: number } | null = null;
-let inflight: Promise<Product[]> | null = null;
-
 function rubroDe(raw: StocksurRawProduct): string | null {
   const names = new Set(raw.categories.map((c) => c.name.trim()));
   return RUBROS.find(([stocksur]) => names.has(stocksur))?.[1] ?? null;
@@ -107,52 +104,29 @@ async function fetchPage(token: string, page: number): Promise<StocksurResponse>
   return (await res.json()) as StocksurResponse;
 }
 
-function refresh(): Promise<Product[]> {
-  if (inflight) return inflight;
+async function load(): Promise<Product[]> {
+  const token = process.env["STOCKSUR_API_TOKEN"];
+  if (!token) throw new Error("STOCKSUR_API_TOKEN no está configurada.");
 
-  inflight = (async () => {
-    const token = process.env["STOCKSUR_API_TOKEN"];
-    if (!token) {
-      console.error("STOCKSUR_API_TOKEN no está configurada.");
-      return cache?.data ?? [];
-    }
-
-    try {
-      const first = await fetchPage(token, 1);
-      const totalPages = first.meta.pagination.total_pages;
-      const rest = await Promise.all(
-        Array.from({ length: Math.max(0, totalPages - 1) }, (_, i) => fetchPage(token, i + 2)),
-      );
-      const data = [first, ...rest]
-        .flatMap((r) => r.products)
-        .flatMap((raw) => {
-          const categoria = rubroDe(raw);
-          const product = categoria ? normalize(raw, categoria) : null;
-          return product ? [product] : [];
-        });
-      cache = { data, fetchedAt: Date.now() };
-      return data;
-    } catch (error) {
-      console.error(
-        "Error consultando la API de Stocksur:",
-        error instanceof Error ? error.message : "desconocido",
-      );
-      return cache?.data ?? [];
-    } finally {
-      inflight = null;
-    }
-  })();
-
-  return inflight;
+  const first = await fetchPage(token, 1);
+  const totalPages = first.meta.pagination.total_pages;
+  const rest = await Promise.all(
+    Array.from({ length: Math.max(0, totalPages - 1) }, (_, i) => fetchPage(token, i + 2)),
+  );
+  return [first, ...rest]
+    .flatMap((r) => r.products)
+    .flatMap((raw) => {
+      const categoria = rubroDe(raw);
+      const product = categoria ? normalize(raw, categoria) : null;
+      return product ? [product] : [];
+    });
 }
 
-export const fetchStocksurProducts = createServerFn({ method: "GET" }).handler(
-  async (): Promise<Product[]> => {
-    if (!cache) return refresh();
-    if (Date.now() - cache.fetchedAt >= CACHE_TTL_MS) void refresh();
-    return cache.data;
-  },
-);
-
-// Precalienta el caché al arrancar el servidor.
-void refresh();
+// Solo servidor: se usa dentro de los server functions de catalog-server.ts.
+// El token va en la URL, así que se borra de cualquier mensaje de error.
+export const stocksur = createProviderCache({
+  name: "Stocksur",
+  ttlMs: CACHE_TTL_MS,
+  load,
+  secrets: ["STOCKSUR_API_TOKEN"],
+});

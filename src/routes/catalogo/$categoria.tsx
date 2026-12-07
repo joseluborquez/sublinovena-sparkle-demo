@@ -1,29 +1,23 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { z } from "zod";
-import { categories, products } from "@/data/products";
-import { buildTopCategories } from "@/lib/catalog-categories";
-import { safeFetchExternalProducts } from "@/lib/external-products";
+import { getCategoryPage } from "@/lib/catalog-server";
 import { Navbar } from "@/components/site/Navbar";
 import { CatalogCategory } from "@/components/site/CatalogCategory";
 import { Footer } from "@/components/site/Footer";
 import { WhatsappFab } from "@/components/site/WhatsappFab";
 import { siteConfig } from "@/lib/site-config";
-
-const localCategoryOrder = categories.filter((c) => c !== "Todos");
+import { catalogCacheHeaders } from "@/lib/cdn-cache";
 
 export const Route = createFileRoute("/catalogo/$categoria")({
   validateSearch: z.object({
     q: z.string().optional(),
   }),
   loader: async ({ params }) => {
-    const externalProducts = await safeFetchExternalProducts();
-    const allProducts = [...products, ...externalProducts];
-    const topCategories = buildTopCategories(allProducts, localCategoryOrder);
-    const topCategory = topCategories.find((c) => c.slug === params.categoria);
-    if (!topCategory) throw notFound();
-    const categoryProducts = allProducts.filter((p) => p.topCategory === topCategory.name);
-    return { categoryName: topCategory.name, categoryProducts, topCategories };
+    const page = await getCategoryPage({ data: { slug: params.categoria } });
+    if (!page) throw notFound();
+    return page;
   },
+  headers: catalogCacheHeaders,
   head: ({ loaderData }) => {
     if (!loaderData) return {};
     const { categoryName } = loaderData;

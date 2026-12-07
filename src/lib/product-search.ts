@@ -1,5 +1,9 @@
 import type { Product } from "@/data/products";
 
+// Tope de resultados del buscador general de /catalogo: una búsqueda muy amplia
+// (ej. "a") no debe mandar miles de productos al navegador.
+export const SEARCH_LIMIT = 120;
+
 // Minúsculas y sin tildes/diacríticos: "Botella Térmica" -> "botella termica".
 export function normalizeText(input: string): string {
   return input.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

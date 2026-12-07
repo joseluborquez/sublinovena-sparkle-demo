@@ -1,12 +1,13 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { products, type Product } from "@/data/products";
+import type { Product } from "@/data/products";
 import { siteConfig, waLink } from "@/lib/site-config";
-import { safeFetchExternalProducts } from "@/lib/external-products";
+import { getProductPage } from "@/lib/catalog-server";
 import { Navbar } from "@/components/site/Navbar";
 import { Footer } from "@/components/site/Footer";
 import { WhatsappFab } from "@/components/site/WhatsappFab";
 import { BackButton } from "@/components/site/BackButton";
 import { ProductGallery } from "@/components/site/ProductGallery";
+import { catalogCacheHeaders } from "@/lib/cdn-cache";
 
 const clp = (n: number) => n.toLocaleString("es-CL");
 const absoluteImage = (image: string) =>
@@ -14,15 +15,11 @@ const absoluteImage = (image: string) =>
 
 export const Route = createFileRoute("/productos/$id")({
   loader: async ({ params }) => {
-    const localProduct = products.find((p) => p.id === params.id);
-    const pool = localProduct ? products : await safeFetchExternalProducts();
-    const product = localProduct ?? pool.find((p) => p.id === params.id);
-    if (!product) throw notFound();
-    const related = pool
-      .filter((p) => p.category === product.category && p.id !== product.id)
-      .slice(0, 4);
-    return { product, related };
+    const page = await getProductPage({ data: { id: params.id } });
+    if (!page) throw notFound();
+    return page;
   },
+  headers: catalogCacheHeaders,
   head: ({ loaderData }) => {
     if (!loaderData) return {};
     const { product } = loaderData as { product: Product };

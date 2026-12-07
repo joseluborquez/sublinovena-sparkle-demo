@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as TrabajosRouteImport } from './routes/trabajos'
+import { Route as ApiEstadoProveedoresRouteImport } from './routes/api/estado-proveedores'
 import { Route as BlogIndexRouteImport } from './routes/blog/index'
 import { Route as BlogSlugRouteImport } from './routes/blog/$slug'
 import { Route as CatalogoIndexRouteImport } from './routes/catalogo/index'
@@ -43,6 +44,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const TrabajosRoute = TrabajosRouteImport.update({
   id: '/trabajos',
   path: '/trabajos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiEstadoProveedoresRoute = ApiEstadoProveedoresRouteImport.update({
+  id: '/api/estado-proveedores',
+  path: '/api/estado-proveedores',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BlogIndexRoute = BlogIndexRouteImport.update({
@@ -77,6 +83,7 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/privacy': typeof PrivacyRoute
   '/trabajos': typeof TrabajosRoute
+  '/api/estado-proveedores': typeof ApiEstadoProveedoresRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/catalogo/$categoria': typeof CatalogoCategoriaRoute
   '/productos/$id': typeof ProductosIdRoute
@@ -89,6 +96,7 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/privacy': typeof PrivacyRoute
   '/trabajos': typeof TrabajosRoute
+  '/api/estado-proveedores': typeof ApiEstadoProveedoresRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/catalogo/$categoria': typeof CatalogoCategoriaRoute
   '/productos/$id': typeof ProductosIdRoute
@@ -102,6 +110,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/privacy': typeof PrivacyRoute
   '/trabajos': typeof TrabajosRoute
+  '/api/estado-proveedores': typeof ApiEstadoProveedoresRoute
   '/blog/$slug': typeof BlogSlugRoute
   '/catalogo/$categoria': typeof CatalogoCategoriaRoute
   '/productos/$id': typeof ProductosIdRoute
@@ -116,6 +125,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/privacy'
     | '/trabajos'
+    | '/api/estado-proveedores'
     | '/blog/$slug'
     | '/catalogo/$categoria'
     | '/productos/$id'
@@ -128,6 +138,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/privacy'
     | '/trabajos'
+    | '/api/estado-proveedores'
     | '/blog/$slug'
     | '/catalogo/$categoria'
     | '/productos/$id'
@@ -140,6 +151,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/privacy'
     | '/trabajos'
+    | '/api/estado-proveedores'
     | '/blog/$slug'
     | '/catalogo/$categoria'
     | '/productos/$id'
@@ -153,6 +165,7 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   PrivacyRoute: typeof PrivacyRoute
   TrabajosRoute: typeof TrabajosRoute
+  ApiEstadoProveedoresRoute: typeof ApiEstadoProveedoresRoute
   BlogSlugRoute: typeof BlogSlugRoute
   CatalogoCategoriaRoute: typeof CatalogoCategoriaRoute
   ProductosIdRoute: typeof ProductosIdRoute
@@ -195,6 +208,13 @@ declare module '@tanstack/react-router' {
       path: '/trabajos'
       fullPath: '/trabajos'
       preLoaderRoute: typeof TrabajosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/estado-proveedores': {
+      id: '/api/estado-proveedores'
+      path: '/api/estado-proveedores'
+      fullPath: '/api/estado-proveedores'
+      preLoaderRoute: typeof ApiEstadoProveedoresRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/blog/': {
@@ -241,6 +261,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   PrivacyRoute: PrivacyRoute,
   TrabajosRoute: TrabajosRoute,
+  ApiEstadoProveedoresRoute: ApiEstadoProveedoresRoute,
   BlogSlugRoute: BlogSlugRoute,
   CatalogoCategoriaRoute: CatalogoCategoriaRoute,
   ProductosIdRoute: ProductosIdRoute,
