@@ -41,7 +41,13 @@ type ZecatVariant = {
   element_description_1?: string | null;
   stock: string | number | null;
 };
-type ZecatImage = { image_url: string | null; main?: boolean; order?: number | string | null };
+type ZecatImage = {
+  image_url: string | null;
+  main?: boolean;
+  order?: number | string | null;
+  // Color al que pertenece la foto ("Rojo / Rojo / ."); vacío o "." si es general.
+  variant?: string | null;
+};
 type ZecatRawProduct = {
   id: string | number;
   external_id: string;
@@ -60,16 +66,29 @@ function categoriaDe(raw: ZecatRawProduct): string | null {
   return FAMILIAS.find(([zecat]) => names.has(zecat))?.[1] ?? null;
 }
 
+// La portada de Zecat (`main`) es siempre un montaje con el logo de otra empresa de
+// ejemplo (Kappa, Nestlé, Ferrari, "We ♥ logos"…) más su marca TAHG: nunca se usa.
+// Las fotos asociadas a un color son el producto solo sobre fondo blanco, así que se
+// prefieren. Las fotos generales (sin color) pueden ser otra copia de la portada con
+// la marca TAHG, por eso solo se usan si el producto no trae fotos por color.
+function cleanImageUrls(images: ZecatImage[]): string[] {
+  const sinPortada = images.filter((i) => !i.main && i.image_url);
+  const esGeneral = (i: ZecatImage) =>
+    !i.variant || i.variant.trim() === "" || i.variant.trim() === ".";
+  const porColor = sinPortada.filter((i) => !esGeneral(i));
+  return (porColor.length > 0 ? porColor : sinPortada)
+    .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
+    .map((i) => i.image_url as string);
+}
+
 function normalize(raw: ZecatRawProduct, categoria: string): Product | null {
   // Variantes sin stock no se muestran; si no queda ninguna, se oculta el producto.
   const variants = raw.products.filter((v) => Number(v.stock ?? 0) > 0);
   if (variants.length === 0) return null;
 
-  const urls = raw.images
-    .slice()
-    .sort((a, b) => Number(b.main ?? false) - Number(a.main ?? false))
-    .map((i) => i.image_url)
-    .filter((u): u is string => !!u);
+  // Si la única foto era la portada con logo de otra empresa, mejor no mostrar el producto.
+  const urls = cleanImageUrls(raw.images);
+  if (urls.length === 0) return null;
   const image = urls[0] ?? "";
   const price = raw.discountPrice ?? raw.price ?? 0;
 
