@@ -26,6 +26,10 @@ export const Route = createFileRoute("/productos/$id")({
     const title = `${product.name}${product.sku ? ` (${product.sku})` : ""} | ${siteConfig.name}`;
     const description = product.description.slice(0, 155);
     const canonical = `${siteConfig.url}/productos/${product.id}`;
+    // Solo los productos propios publican precio. Los de proveedores se cotizan por
+    // WhatsApp: van sin precio y sin JSON-LD de Product (Google lo marca como error si
+    // no trae `offers`).
+    const hasPublicPrice = product.source === "sublinovena" && product.tiers.length > 0;
     const fromPrice = product.tiers.reduce(
       (min, t) => (t.price < min ? t.price : min),
       product.tiers[0]?.price ?? 0,
@@ -77,12 +81,18 @@ export const Route = createFileRoute("/productos/$id")({
         { property: "og:type", content: "product" },
         { property: "og:url", content: canonical },
         { property: "og:image", content: absoluteImage(product.image) },
-        { property: "product:price:amount", content: String(fromPrice) },
-        { property: "product:price:currency", content: "CLP" },
+        ...(hasPublicPrice
+          ? [
+              { property: "product:price:amount", content: String(fromPrice) },
+              { property: "product:price:currency", content: "CLP" },
+            ]
+          : []),
       ],
       links: [{ rel: "canonical", href: canonical }],
       scripts: [
-        { type: "application/ld+json", children: JSON.stringify(productJsonLd) },
+        ...(hasPublicPrice
+          ? [{ type: "application/ld+json", children: JSON.stringify(productJsonLd) }]
+          : []),
         { type: "application/ld+json", children: JSON.stringify(breadcrumbJsonLd) },
       ],
     };

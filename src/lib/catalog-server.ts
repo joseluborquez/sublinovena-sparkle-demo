@@ -35,6 +35,14 @@ function toCardProduct(p: Product): Product {
   };
 }
 
+// Los precios que entregan las APIs de los proveedores son costos internos: nunca deben
+// salir del servidor, ni siquiera ocultos en los datos de la página o en el JSON-LD.
+function toPublicProduct(p: Product): Product {
+  if (p.source === "sublinovena") return p;
+  const { tiersLabel: _tiersLabel, ...rest } = p;
+  return { ...rest, tiers: [] };
+}
+
 async function getAllProducts(): Promise<Product[]> {
   try {
     return [...products, ...(await getExternalProducts())];
@@ -89,5 +97,5 @@ export const getProductPage = createServerFn({ method: "GET" })
       .filter((p) => p.category === product.category && p.id !== product.id)
       .slice(0, 4)
       .map(toCardProduct);
-    return { product, related };
+    return { product: toPublicProduct(product), related };
   });
